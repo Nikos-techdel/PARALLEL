@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Charge Between Parallel Plates (Capacitor)</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f0f0f0; display:flex; justify-content:center; padding:20px; }
+    .container { background:white; padding:20px; border-radius:10px; width:820px; box-shadow:0 4px 12px rgba(0,0,0,0.15); }
+    canvas { border:2px solid black; background:white; display:block; margin:10px auto; }
+    .controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    button { padding:8px; font-size:14px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>Charge Motion Between Parallel Charged Plates</h2>
+  <canvas id="sim" width="760" height="300"></canvas>
+
+  <div class="controls">
+    <label>E: <input type="range" id="E" min="-5" max="5" step="0.1" value="2"></label>
+    <label>Plate Separation (d): <input type="range" id="sep" min="300" max="600" step="10" value="520"></label>
+    <label>q: <input type="range" id="q" min="-2" max="2" step="0.1" value="1"></label>
+    <label>v₀: <input type="range" id="v0" min="-5" max="5" step="0.1" value="0"></label>
+    <label>m: <input type="range" id="m" min="0.5" max="5" step="0.1" value="1"></label>
+    <button onclick="reset()">Reset</button>
+    <button onclick="togglePause()">Pause / Run</button>
+    <button onclick="step()">Step ▶</button>
+    <label><input type="checkbox" checked onchange="showField=this.checked"> Show E</label>
+    <label><input type="checkbox" checked onchange="showVelocity=this.checked"> Show v</label>
+    <label><input type="checkbox" checked onchange="showForce=this.checked"> Show F</label>
+    <label><input type="checkbox" checked onchange="showEquip=this.checked"> Show Equipotentials</label>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('sim');
+const ctx = canvas.getContext('2d');
+
+let x = 200;
+let v = 0;
+let paused = true;
+let showField = true;
+let showVelocity = true;
+let showForce = true;
+let showEquip = true;
+
+const y = canvas.height/2;
+const dt = 0.05;
+
+let leftPlateX = 120;
+let rightPlateX = 640;
+
+function reset(){
+  x = 200;
+  v = Number(document.getElementById('v0').value);
+  paused = true;
+}
+
+function togglePause(){ paused = !paused; }
+
+function step(){ if(!paused) return; updatePhysics(); }
+
+function updatePhysics(){
+  const E = Number(document.getElementById('E').value);
+  const q = Number(document.getElementById('q').value);
+  const m = Number(document.getElementById('m').value);
+  const a = q*E/m;
+  v += a*dt;
+  x += v*dt*20;
+
+  if(x < leftPlateX+12) x = leftPlateX+12;
+  if(x > rightPlateX-12) x = rightPlateX-12;
+}
+
+function drawPlates(E){
+  ctx.fillStyle = '#444';
+  ctx.fillRect(leftPlateX,50,10,200);
+  ctx.fillRect(rightPlateX,50,10,200);
+
+  ctx.fillStyle = 'black';
+  ctx.font='16px Arial';
+  ctx.fillText(E>=0?'+':'-', leftPlateX-5,40);
+  ctx.fillText(E>=0?'-':'+', rightPlateX-5,40);
+}
+
+function drawEquipotentials(E){
+  if(!showEquip) return;
+  const separation = rightPlateX - leftPlateX;
+  const lines = 6;
+  ctx.strokeStyle = '#999';
+  ctx.setLineDash([5,5]);
+  for(let i=1;i<lines;i++){
+    const xPos = leftPlateX + (separation/lines)*i;
+    ctx.beginPath();
+    ctx.moveTo(xPos,60);
+    ctx.lineTo(xPos,240);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function drawField(E){
+  if(!showField) return;
+  ctx.strokeStyle='#666';
+  ctx.fillStyle='#666';
+  for(let i=leftPlateX+40;i<rightPlateX-20;i+=70){
+    const L=30*Math.sign(E||1);
+    ctx.beginPath();
+    ctx.moveTo(i,80);
+    ctx.lineTo(i+L,80);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i+L,80);
+    ctx.lineTo(i+L-Math.sign(L)*6,74);
+    ctx.lineTo(i+L-Math.sign(L)*6,86);
+    ctx.fill();
+  }
+}
+
+function drawCharge(q){
+  ctx.beginPath();
+  ctx.arc(x,y,12,0,Math.PI*2);
+  ctx.fillStyle=q>=0?'#cc0000':'#0044cc';
+  ctx.fill();
+  ctx.strokeStyle='#000';
+  ctx.lineWidth=2;
+  ctx.stroke();
+  ctx.fillStyle='white';
+  ctx.font='14px Arial';
+  ctx.fillText(q>=0?'+':'-',x-4,y+5);
+}
+
+function drawVelocity(v){
+  if(!showVelocity) return;
+
+  const L = v * 12;
+  const dir = Math.sign(L || 1);
+
+  ctx.strokeStyle = 'green';
+  ctx.fillStyle = 'green';
+  ctx.lineWidth = 2;
+
+  // main line
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + L, y);
+  ctx.stroke();
+
+  // arrowhead
+  ctx.beginPath();
+  ctx.moveTo(x + L, y);
+  ctx.lineTo(x + L - dir * 8, y - 5);
+  ctx.lineTo(x + L - dir * 8, y + 5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillText('v', x + L/2, y - 10);
+}
+
+function drawForce(q,E){
+  if(!showForce) return;
+
+  const F = q * E;
+  const L = F * 10;
+  const dir = Math.sign(L || 1);
+
+  ctx.strokeStyle = 'orange';
+  ctx.fillStyle = 'orange';
+  ctx.lineWidth = 2;
+
+  // main line
+  ctx.beginPath();
+  ctx.moveTo(x, y + 30);
+  ctx.lineTo(x + L, y + 30);
+  ctx.stroke();
+
+  // arrowhead
+  ctx.beginPath();
+  ctx.moveTo(x + L, y + 30);
+  ctx.lineTo(x + L - dir * 8, y + 25);
+  ctx.lineTo(x + L - dir * 8, y + 35);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillText('F', x + L/2, y + 50);
+}
+
+function update(){
+  const separation = Number(document.getElementById('sep').value);
+  rightPlateX = leftPlateX + separation;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const E = Number(document.getElementById('E').value);
+  const q = Number(document.getElementById('q').value);
+
+  if(!paused) updatePhysics();
+
+  drawPlates(E);
+  drawEquipotentials(E);
+  const dMeters = (rightPlateX - leftPlateX)/100; // scaled meters
+  const V = E * dMeters;
+  ctx.fillStyle='black';
+  ctx.fillText('Potential Difference (V) = ' + V.toFixed(2) + ' V', 250, 25);
+  drawField(E);
+  drawCharge(q);
+  drawVelocity(v);
+  drawForce(q,E);
+
+  ctx.fillStyle='black';
+  ctx.fillText(paused?'PAUSED':'RUNNING',650,25);
+
+  requestAnimationFrame(update);
+}
+
+reset();
+update();
+</script>
+</body>
+</html>
+
